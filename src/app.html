@@ -557,12 +557,13 @@ pre.out{background:var(--soft);border:1px solid var(--line);border-radius:6px;pa
   <!-- LOCAL PORTALS -->
   <section id="tab-portals" class="hidden">
     <h1>Local portals</h1>
-    <p class="lede">Where the counties, cities, school districts and transit agencies around Lake County post their bids. Register once on each platform (most are free) and you get email alerts. Entries marked "Checked" were opened and confirmed; the rest still need a click-through.</p>
+    <p class="lede">Where the counties, cities, school districts and transit agencies around Lake County post their bids. Register once on each platform (most are free) and you get email alerts. Each link is tested automatically and marked, and the results are saved for a day.</p>
     <div class="panel">
       <form class="filters" id="pfForm" onsubmit="return false">
         <label>County<select id="pfCounty"><option value="">All four</option></select></label>
         <label>Type<select id="pfType"><option value="">All types</option></select></label>
         <label class="wide">Search<input id="pfQ" placeholder="agency or platform, e.g. PlanetBids" autocomplete="off"></label>
+        <div><button class="btn ghost" type="button" id="pfRecheck">Re-check links</button></div>
       </form>
       <div id="pfCount" class="small muted" style="margin-top:6px" aria-live="polite"></div>
     </div>
@@ -2251,82 +2252,71 @@ $("#bizClear").addEventListener("click", async () => {
 });
 
 /* ---------- local portals directory (Lake, Mendocino, Sonoma, Napa) ---------- */
-// v: checked = page opened and confirmed; seen = link found in a search result; dir = from an older public directory, not opened; none = no page found yet.
-const PORTALS = [
-  { c: "Lake", t: "County", n: "County of Lake", p: "CivicPlus bid postings", u: "https://www.lakecountyca.gov/Bids.aspx", note: "Sign up on the page for email or text alerts. Recent postings include janitorial, window washing, pest control and concrete patching.", v: "checked" },
-  { c: "Lake", t: "City", n: "City of Lakeport", p: "City page + OpenGov", u: "https://www.cityoflakeport.com/bid_opportunities.php", r: "https://procurement.opengov.com/portal/cityoflakeport", note: "Some solicitations may appear only on OpenGov.", v: "checked" },
-  { c: "Lake", t: "City", n: "City of Clearlake", p: "Legal notices", note: "No bid page found. Bids (HVAC, plumbing, pest control, mobile mechanic) show up on aggregators and in Lake County News legal notices.", v: "none" },
-  { c: "Lake", t: "Transit", n: "Lake Transit Authority", p: "Agency page", u: "https://laketransit.org/who-we-are/rfps/", note: "Listed on Caltrans' transit procurement list.", v: "seen" },
-  { c: "Lake", t: "School", n: "Kelseyville Unified", p: "District page", u: "https://www.kvusd.org/district/departments/business-fiscal-services", note: "See Bids & Request For Proposals on the business office page.", v: "seen" },
-  { c: "Lake", t: "School", n: "Konocti Unified", p: "Aggregator only", u: "https://www.rfpschoolwatch.com/bid-opportunities/california/konocti-unified-school-district", note: "No district bid page found. This lists its recent bids (painting, asphalt, food service).", v: "seen" },
-  { c: "Lake", t: "School", n: "Lakeport Unified", p: "", note: "No bid page found yet.", v: "none" },
-  { c: "Lake", t: "School", n: "Middletown Unified", p: "", note: "No bid page found yet.", v: "none" },
-  { c: "Lake", t: "School", n: "Upper Lake Unified", p: "", note: "No bid page found yet.", v: "none" },
-  { c: "Lake", t: "School", n: "Lucerne Elementary", p: "", note: "No bid page found yet.", v: "none" },
-  { c: "Lake", t: "School", n: "Lake County Office of Education", p: "Aggregator only", u: "https://www.rfpschoolwatch.com/bid-opportunities/california/lake-county-office-of-education", note: "No bid page found. Aggregator showed no bids.", v: "seen" },
-
-  { c: "Mendocino", t: "County", n: "County of Mendocino (General Services)", p: "PlanetBids", u: "https://www.mendocinocounty.gov/departments/general-services/central-services/open-rfp-quotes-bids", r: "https://mendocinocounty.gov/departments/general-services/central-services/vendor-information", note: "Register on PlanetBids for category email alerts. The page also lists open and closed RFPs.", v: "seen" },
-  { c: "Mendocino", t: "County", n: "Mendocino County Dept. of Transportation", p: "County page", u: "https://www.mendocinocounty.gov/departments/transportation/rfps-rfqs-projects-to-bid", note: "Roads, bridges, airports, landfills. Some bid books are bought at the DOT office in Ukiah.", v: "seen" },
-  { c: "Mendocino", t: "School", n: "Ukiah Unified", p: "District page", u: "https://www.uusd.net/apps/pages/currentbids", note: "Current Bids & Request for Proposals.", v: "seen" },
-  { c: "Mendocino", t: "School", n: "Mendocino County Office of Education", p: "Agency page", u: "https://www.mcoe.us/departments/request-for-proposals-rfps", note: "Official source for its RFPs.", v: "seen" },
-  { c: "Mendocino", t: "City", n: "City of Ukiah", p: "", note: "No bid page found yet.", v: "none" },
-  { c: "Mendocino", t: "City", n: "City of Fort Bragg", p: "", note: "No bid page found yet.", v: "none" },
-  { c: "Mendocino", t: "City", n: "City of Willits", p: "", note: "No bid page found yet.", v: "none" },
-  { c: "Mendocino", t: "City", n: "City of Point Arena", p: "", note: "No bid page found yet.", v: "none" },
-  { c: "Mendocino", t: "Transit", n: "Mendocino Transit Authority", p: "", note: "No procurement page found yet.", v: "none" },
-  { c: "Mendocino", t: "School", n: "Fort Bragg Unified / Willits Unified", p: "", note: "No bid pages found yet.", v: "none" },
-
-  { c: "Sonoma", t: "County", n: "County of Sonoma", p: "Supplier Portal (PeopleSoft)", u: "https://esupplier.sonomacounty.ca.gov/", r: "https://sonomacounty.gov/Supplier-Portal", note: "Registration required to view or bid. You pick commodity categories and get emailed matching bids.", v: "seen" },
-  { c: "Sonoma", t: "Special district", n: "Sonoma Water", p: "Own portal", u: "https://www.sonomawater.org/bids", r: "https://www.sonomawater.org/projects-out-to-bid", note: "Registration needed to see bid documents. Also keeps a contractor list for informal bids (CUPCCAA).", v: "seen" },
-  { c: "Sonoma", t: "Special district", n: "Zero Waste Sonoma", p: "County Supplier Portal", u: "https://zerowastesonoma.gov/agency/requests-for-proposals", note: "All proposals go through the County Supplier Portal.", v: "seen" },
-  { c: "Sonoma", t: "City", n: "City of Santa Rosa", p: "PlanetBids", u: "https://pbsystem.planetbids.com/portal/20314/bo/bo-search", note: "From Caltrans' transit list. Confirm it is the city-wide portal.", v: "dir" },
-  { c: "Sonoma", t: "City", n: "City of Petaluma", p: "City page", u: "https://cityofpetaluma.org/bid-opportunities/", note: "RFPs and bids on one page.", v: "seen" },
-  { c: "Sonoma", t: "City", n: "City of Rohnert Park", p: "CivicPlus bid postings", u: "https://www.rpcity.org/Bids", note: "Text or email alerts for new bids.", v: "seen" },
-  { c: "Sonoma", t: "City", n: "City of Cotati", p: "CivicPlus bid postings", u: "https://cotaticity.gov/bids.aspx", note: "Small public works bids, such as street preservation.", v: "seen" },
-  { c: "Sonoma", t: "City", n: "City of Healdsburg", p: "City page", u: "https://healdsburg.gov/152/Bidding-Contract-Opportunities", note: "Also keeps a contractor, consultant and vendor database to sign up for.", v: "seen" },
-  { c: "Sonoma", t: "City", n: "City of Sebastopol", p: "City page", u: "https://www.cityofsebastopol.gov/?p=995", note: "Doing Business With The City. Plan holder registration is required for some bids.", v: "seen" },
-  { c: "Sonoma", t: "City", n: "City of Sonoma", p: "City page", u: "https://www.sonomacity.org/request-for-proposals", note: "Requests for Proposals & Bid Opportunities.", v: "seen" },
-  { c: "Sonoma", t: "City", n: "Windsor / Cloverdale", p: "", note: "No bid pages found yet.", v: "none" },
-  { c: "Sonoma", t: "Transit", n: "SMART (Sonoma-Marin Area Rail Transit)", p: "Bonfire", u: "https://sonomamarintrain.bonfirehub.com/portal/?tab=openOpportunities", note: "From Caltrans' transit list.", v: "dir" },
-  { c: "Sonoma", t: "School", n: "Cotati-Rohnert Park Unified", p: "District page", u: "https://crpusd.org/Bid-Opportunities-FMO", note: "Bids, RFPs and RFQs from facilities and maintenance.", v: "seen" },
-  { c: "Sonoma", t: "School", n: "Sonoma County Office of Education", p: "Agency page", u: "https://scoe.org/pub/htdocs/cupccaa.html", note: "Contractor information and informal bid list.", v: "seen" },
-  { c: "Sonoma", t: "School", n: "Santa Rosa Junior College", p: "College page", u: "https://purchasing.santarosa.edu/current-solicitations", note: "Invitation to Bid forms.", v: "seen" },
-  { c: "Sonoma", t: "School", n: "Santa Rosa City Schools / Petaluma City Schools", p: "", note: "No bid pages found yet.", v: "none" },
-
-  { c: "Napa", t: "County", n: "County of Napa", p: "Unconfirmed", u: "https://www.countyofnapa.org/Bids.aspx", note: "Link is from an older directory. The County issued an RFP to replace its bid management system, so the portal may have changed.", v: "dir" },
-  { c: "Napa", t: "City", n: "City of Napa", p: "OpenGov", u: "https://www.cityofnapa.org/265/Bidding-Information", note: "Register free on OpenGov through the Bidding Information page.", v: "seen" },
-  { c: "Napa", t: "City", n: "City of American Canyon", p: "OpenGov", u: "https://www.americancanyon.gov/Work/Finance/Procurement", note: "Subscribe to the city on OpenGov for solicitation notices. Keeps an informal-bid contractor list renewed each January.", v: "seen" },
-  { c: "Napa", t: "City", n: "Calistoga / St. Helena / Yountville", p: "", note: "No bid pages found yet.", v: "none" },
-  { c: "Napa", t: "Transit", n: "Napa Valley Transportation Authority", p: "Agency page", u: "https://www.nvta.ca.gov/procurement-opportunities", note: "Includes informal bids for electrical, signage and small construction.", v: "seen" },
-  { c: "Napa", t: "School", n: "Napa County Office of Education", p: "Agency page", u: "https://napacoe.org/cupccaa/", note: "Informal bidding contractor list; companies must resubmit each year.", v: "seen" },
-  { c: "Napa", t: "School", n: "Napa Valley Unified", p: "Aggregator only", u: "https://www.rfpschoolwatch.com/bid-opportunities/california/napa-valley-unified-school-district", note: "No district page found. Construction bids may require prequalification.", v: "seen" },
-  { c: "Napa", t: "School", n: "Napa Valley College", p: "Vendor guide", u: "https://www.napavalley.edu/about/administrative-services/business-finance/documents/howtodobusiguide.pdf", note: "How to do business with the college district (PDF).", v: "seen" },
-];
+// The list lives on the server (src/portals.ts), which also checks that each link loads. Results are saved for a day.
 const PF_COUNTIES = ["Lake", "Mendocino", "Sonoma", "Napa"], PF_TYPES = ["County", "City", "School", "Transit", "Special district"];
-const PF_STATUS = { checked: ["ok", "Checked"], seen: ["", "Found in search"], dir: ["warn", "Unconfirmed"], none: ["crit", "Needs a link"] };
-const pfLink = (href, label) => href ? '<a href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + esc(label) + "</a>" : "";
+const PF_MARK = { up: ["ok", "Working"], unsure: ["warn", "Can't verify"], down: ["crit", "Not responding"] };
+const PF_DAY = 86_400_000;
+let PF = { portals: [], links: [], batchSize: 10, results: {} }, pfChecking = false;
+const pfLink = (href, label) => {
+  if (!href) return "";
+  const m = PF.results[href], mk = m ? PF_MARK[m.s] : null;
+  const tip = m ? (m.code > 0 ? "HTTP " + m.code : m.code === -1 ? "timed out" : "connection failed") : "";
+  return '<span class="pflink"><a href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + esc(label) + "</a> " +
+    (mk ? '<span class="pill ' + mk[0] + '" title="' + esc(tip) + '">' + mk[1] + "</span>" : pfChecking ? '<span class="pill">Checking</span>' : "") + "</span>";
+};
+function pfSummary() {
+  const vals = PF.links.map((l) => PF.results[l]).filter(Boolean);
+  if (!PF.links.length) return "";
+  const n = (s) => vals.filter((v) => v.s === s).length;
+  if (pfChecking && vals.length < PF.links.length) return " Checking links (" + vals.length + " of " + PF.links.length + ")…";
+  if (!vals.length) return " Links not checked yet.";
+  const newest = Math.max(...vals.map((v) => Date.parse(v.at) || 0)), mins = Math.max(0, Math.round((Date.now() - newest) / 60000));
+  return " Of " + PF.links.length + " links, " + n("up") + " working" + (n("unsure") ? ", " + n("unsure") + " can't be verified (the site refuses automated visits or was too slow)" : "") + (n("down") ? ", " + n("down") + " not responding" : "") + ". Checked " + (mins < 2 ? "just now" : mins < 120 ? mins + " minutes ago" : Math.round(mins / 60) + " hours ago") + ".";
+}
 function pfRender() {
   const c = $("#pfCounty").value, t = $("#pfType").value, q = $("#pfQ").value.trim().toLowerCase();
-  const rows = PORTALS.filter((r) => (!c || r.c === c) && (!t || r.t === t) && (!q || (r.n + " " + r.p + " " + r.note).toLowerCase().includes(q)))
+  const rows = PF.portals.filter((r) => (!c || r.c === c) && (!t || r.t === t) && (!q || (r.n + " " + r.p + " " + r.note).toLowerCase().includes(q)))
     .sort((a, b) => PF_COUNTIES.indexOf(a.c) - PF_COUNTIES.indexOf(b.c) || PF_TYPES.indexOf(a.t) - PF_TYPES.indexOf(b.t) || a.n.localeCompare(b.n));
   const ready = rows.filter((r) => r.u).length;
-  $("#pfCount").textContent = rows.length + (rows.length === 1 ? " agency, " : " agencies, ") + ready + " with a link, " + (rows.length - ready) + " still needing one.";
+  $("#pfCount").textContent = rows.length + (rows.length === 1 ? " agency, " : " agencies, ") + ready + " with a link, " + (rows.length - ready) + " still needing one." + pfSummary();
   if (!rows.length) { $("#pfOut").innerHTML = '<div class="panel muted">Nothing matches those filters.</div>'; return; }
-  $("#pfOut").innerHTML = '<div style="overflow-x:auto"><table><thead><tr><th>Agency</th><th>County</th><th>Type</th><th>Platform</th><th>Links</th><th>Status</th></tr></thead><tbody>' +
+  $("#pfOut").innerHTML = '<div style="overflow-x:auto"><table><thead><tr><th>Agency</th><th>County</th><th>Type</th><th>Platform</th><th>Links</th></tr></thead><tbody>' +
     rows.map((r) => {
-      const st = PF_STATUS[r.v] || PF_STATUS.none;
-      const links = [pfLink(r.u, r.v === "none" ? "" : "Open bids"), pfLink(r.r, "Register / portal")].filter(Boolean).join(" · ") || '<span class="muted">none yet</span>';
-      return "<tr><td><strong>" + esc(r.n) + '</strong><div class="small muted">' + esc(r.note) + "</div></td><td>" + esc(r.c) + "</td><td>" + esc(r.t) + "</td><td>" + (esc(r.p) || '<span class="muted">-</span>') + "</td><td>" + links + '</td><td><span class="pill ' + st[0] + '">' + st[1] + "</span></td></tr>";
+      const links = [pfLink(r.u, "Open bids"), pfLink(r.r, "Register / portal")].filter(Boolean).join("<br>") || '<span class="pill crit">Needs a link</span>';
+      return "<tr><td><strong>" + esc(r.n) + '</strong><div class="small muted">' + esc(r.note) + "</div></td><td>" + esc(r.c) + "</td><td>" + esc(r.t) + "</td><td>" + (esc(r.p) || '<span class="muted">-</span>') + "</td><td>" + links + "</td></tr>";
     }).join("") + "</tbody></table></div>";
 }
+/** Check every link that has no result from the last day (or all of them when forced), one batch at a time. */
+async function pfCheck(force) {
+  if (pfChecking || !PF.links.length) return;
+  const stale = (l) => { const r = PF.results[l]; return !r || Date.now() - Date.parse(r.at) > PF_DAY; };
+  const batches = [...new Set(PF.links.map((l, i) => (force || stale(l) ? Math.floor(i / PF.batchSize) : -1)).filter((b) => b >= 0))];
+  if (!batches.length) return;
+  pfChecking = true; $("#pfRecheck").disabled = true; pfRender();
+  try {
+    for (const b of batches) {
+      const r = await fetch("/api/portals/check?batch=" + b, { method: "POST", headers: { authorization: "Bearer " + TOKEN } });
+      if (r.status === 401) { showLogin("That token was not accepted."); break; }
+      if (!r.ok) break;
+      Object.assign(PF.results, (await r.json()).results); pfRender();
+    }
+  } catch {} finally { pfChecking = false; $("#pfRecheck").disabled = false; pfRender(); }
+}
 let pfReady = false;
-function pfInit() {
+async function pfInit() {
   if (pfReady) return; pfReady = true;
   $("#pfCounty").insertAdjacentHTML("beforeend", PF_COUNTIES.map((x) => '<option value="' + x + '">' + x + "</option>").join(""));
   $("#pfType").insertAdjacentHTML("beforeend", PF_TYPES.map((x) => '<option value="' + x + '">' + x + "</option>").join(""));
   ["#pfCounty", "#pfType"].forEach((s) => $(s).addEventListener("change", pfRender));
   $("#pfQ").addEventListener("input", pfRender);
-  pfRender();
+  $("#pfRecheck").addEventListener("click", () => pfCheck(true));
+  try {
+    const r = await fetch("/api/portals", { headers: { authorization: "Bearer " + TOKEN } });
+    if (r.status === 401) { pfReady = false; showLogin("That token was not accepted."); return; }
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    PF = await r.json();
+  } catch (e) { pfReady = false; $("#pfOut").innerHTML = errBox(e); return; }
+  pfRender(); pfCheck(false);
 }
 
 /* ---------- boot ---------- */
