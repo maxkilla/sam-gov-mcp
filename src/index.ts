@@ -9,6 +9,7 @@ import { loadAuctions } from "./auctions.js";
 import { purgeRecompetes } from "./recompete.js";
 import { runDailyAlerts, collectDue, sendWebhook, digestText } from "./alerts.js";
 import { loadEntity, normalizeUei, UEI_RE } from "./entity.js";
+import { PORTALS, LINKS, CHECK_BATCH, batchCount, checkBatch, type LinkState } from "./portals.js";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import {
@@ -592,6 +593,22 @@ export default {
         if (text) await env.CACHE.put("settings:profile", text); else await env.CACHE.delete("settings:profile");
         return json({ ok: true });
       }
+    }
+
+    if (url.pathname === "/api/portals" || url.pathname === "/api/portals/check") {
+      // Local bid-portal directory, with the last link-check results saved in KV (one record, trimmed to the current links).
+      if (!authorized(req, env)) return json({ error: "unauthorized" }, 401);
+      const saved = env.CACHE ? ((await env.CACHE.get("portals:check", "json")) as { results?: Record<string, LinkState> } | null) : null;
+      const prev = saved?.results ?? {};
+      if (url.pathname === "/api/portals") return json({ portals: PORTALS, links: LINKS, batchSize: CHECK_BATCH, results: prev });
+      if (req.method !== "POST") return json({ error: "use POST" }, 405);
+      const b = Number(url.searchParams.get("batch") ?? 0);
+      if (!Number.isInteger(b) || b < 0 || b >= batchCount()) return json({ error: "bad batch" }, 400);
+      const fresh = await checkBatch(b);
+      const merged: Record<string, LinkState> = {};
+      for (const l of LINKS) { const r = fresh[l] ?? prev[l]; if (r) merged[l] = r; }
+      if (env.CACHE) await env.CACHE.put("portals:check", JSON.stringify({ results: merged }));
+      return json({ batch: b, batches: batchCount(), results: fresh });
     }
 
     if (url.pathname === "/api/entity") {
